@@ -43,6 +43,15 @@ Positive permissions
 - `+access@projects`: allows `access` on the `projects`
 - `+access@projects:projectid`: allows `access` on the `projectid` resource of the `projects` app
 
+Exact-resource permissions
+- `+access@projects:projectid$`: allows `access` on `projectid` only, not its subresources
+- `-access@projects$`: denies `access` on the `projects` app itself only
+
+The optional trailing `$` limits a grant or deny to the target itself. It also
+works with resource and permission wildcards. It does not prevent another
+inheritable permission from granting access to a subresource. Requested
+permissions passed to `authorize` must not include `$`.
+
 Resource wildcards
 - `+access@projects::documents`: allows `access` on the `documents` resource of any element the `projects` app
 
@@ -100,6 +109,9 @@ access@projects
 ```
 
 When evaluating permissions, the library will take the most specific permission into account when present, ignoring the less specific ones.
+At the same target, an exact-resource permission takes precedence over an
+inheritable permission for that target. Exact-resource and inheritable
+permissions are separate entries when permission blocks are combined.
 
 This means that, in the example above, the user will be granted access **only** to the `prototype` resource (and it's sub-resources) of the `projectid` project, while it will be able to access any other project.
 ```text

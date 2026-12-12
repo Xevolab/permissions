@@ -2,12 +2,12 @@
  * Author    : Francesco
  * Created at: 2023-03-16 20:30
  * Edited by : Francesco
- * Edited at : 2025-06-23 10:21
+ * Edited at : 2026-12-12 17:28
  *
  * Copyright (c) 2023 Xevolab S.R.L.
  */
 
-const permRegex = /^(\+|-)?(([A-Za-z0-9]+)|(\*))@[a-zA-Z0-9]+(((:[a-zA-Z0-9-_/]*)*(:[a-zA-Z0-9-_/]+)$)|$)/;
+export const permRegex = /^(\+|-)?(([A-Za-z0-9]+)|(\*))@[a-zA-Z0-9]+((:[a-zA-Z0-9-_/]*)*:[a-zA-Z0-9-_/]+)?\$?$(?![\s\S])/;
 
 type AppName = string;
 type ResourceName = string;
@@ -61,11 +61,11 @@ export const parsePermissions = (permBlocks: PermissionString[][] = []): Permiss
 			if (p.slice(0, 1) === "+" || p.slice(0, 1) === "-") perm = perm.slice(1);
 
 			// The permission string is split into its components
-			const split = p.split("@")[1].split(":");
+			const split = p.split("@")[1].replace(/\$$/, "").split(":");
 
 			// Separating the app and resource portion of the string
 			const app = split[0];
-			const resource = split.slice(1).join(":");
+			const resource = split.slice(1).join(":") + (p.endsWith("$") ? "$" : "");
 
 			// Update the app object by adding the different permissions
 			// in a tree
@@ -141,7 +141,8 @@ export const stringifyPermissions = (p: PermissionsTree): PermissionString[] => 
 		// There are multiple resources
 		for (const res of Object.keys(p[app])) {
 			// Each of which has permissions
-			for (const perm of Object.keys(p[app][res])) permissionStrings.push(`${p[app][res][perm] + perm}@${app}${res !== "" ? `:${res}` : ""}`);
+			const target = res === "$" ? `${app}$` : [app, res].filter(Boolean).join(":");
+			for (const perm of Object.keys(p[app][res])) permissionStrings.push(`${p[app][res][perm] + perm}@${target}`);
 		}
 	}
 
@@ -182,7 +183,7 @@ export const authorize = (
 	}
 
 	// Validating the requested permissions
-	if (!permRegex.test(requested)) return result({ ok: false, authorized: false, error: "Invalid requested permission" });
+	if (!permRegex.test(requested) || requested.endsWith("$")) return result({ ok: false, authorized: false, error: "Invalid requested permission" });
 
 
 	/* Splitting the permission in its components */
@@ -218,6 +219,7 @@ export const authorize = (
 
 		for (let j = i; j > 0; j--) {
 			let resourceComponents = split.slice(1, i);
+			const exactDepth = i === split.length && j !== resourceComponents.length;
 
 			// When the position to remove is the last element, slice the array
 			// so that it doesn't have a trailing ':'
@@ -229,17 +231,21 @@ export const authorize = (
 
 			// console.log("    " + perm + "@" + app + ":" + resource);
 
-			// Searching for this resource
-			if (granted[app][resource]) {
+			// Exact-only rules are considered before inheritable rules at the same target.
+			const resources = exactDepth ? [`${resource}$`, resource] : [resource];
+			for (const candidate of resources) {
+				if (!granted[app][candidate]) continue;
+				const target = candidate === "$" ? `${app}$` : `${app}:${candidate}`;
+
 				// If a match is found and the permission is present, this is the
 				// result so that a specific '-' is more powerful than a generic '+'
-				if (granted[app][resource][perm] === "-") return result({ authorized: false, message: `The permission -${perm}@${app}:${resource} blocks access` });
-				if (granted[app][resource]["*"] === "-") return result({ authorized: false, message: `The permission -*@${app}:${resource} blocks access` });
+				if (granted[app][candidate][perm] === "-") return result({ authorized: false, message: `The permission -${perm}@${target} blocks access` });
+				if (granted[app][candidate]["*"] === "-") return result({ authorized: false, message: `The permission -*@${target} blocks access` });
 
 				// If a '+' is specifically granted to this perm or a general '*',
 				// authorize the request
-				if (granted[app][resource][perm] === "+") return result({ authorized: true, message: `The permission +${perm}@${app}:${resource} grants access` });
-				if (granted[app][resource]["*"] === "+") return result({ authorized: true, message: `The permission +*@${app}:${resource} grants access` });
+				if (granted[app][candidate][perm] === "+") return result({ authorized: true, message: `The permission +${perm}@${target} grants access` });
+				if (granted[app][candidate]["*"] === "+") return result({ authorized: true, message: `The permission +*@${target} grants access` });
 			}
 		}
 	}

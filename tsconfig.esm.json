@@ -1,13 +1,16 @@
 {
 	"compilerOptions": {
 		"module": "esnext",
+		"target": "es2015",
+		"rootDir": "./src",
 		"outDir": "./dist/esm",
 		"esModuleInterop": true,
 		"forceConsistentCasingInFileNames": true,
 		"strict": true,
-		"moduleResolution": "node",
+		"moduleResolution": "bundler",
 		"skipLibCheck": true,
-		"allowJs": true
+		"allowJs": true,
+		"types": ["node"]
 	},
 	"include": [
 		"src/"
@@ -15,8 +18,5 @@
 	"exclude": [
 		"node_modules",
 		"**/*.spec.ts"
-	],
-	"types": [
-		"node"
 	]
 }
