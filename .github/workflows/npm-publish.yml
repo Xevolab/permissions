@@ -75,6 +75,6 @@ jobs:
           name: dist
           path: dist
 
-      - run: npm publish
+      - run: npm stage publish
     env:
       NODE_AUTH_TOKEN: ${{secrets.NPM_SECRET}}
